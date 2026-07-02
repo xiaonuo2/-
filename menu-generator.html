@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>菜单生成器</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js">
+</script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js">
+</script>
+<style>
+:root {
+  --primary: #abcd03;
+  --primary-dark: #8a9e00;
+  --bg: #f5f5f5;
+  --card: #ffffff;
+  --text: #2c3e50;
+  --text-light: #7f8c8d;
+  --border: #e0e0e0;
+  --tag-bg-1: #fef8ee; --tag-color-1: #d4950a;
+  --tag-bg-2: #e8f5f0; --tag-color-2: #1a8a6a;
+  --tag-bg-3: #e8f2fa; --tag-color-3: #3578c7;
+  --tag-bg-4: #f3eef8; --tag-color-4: #7b4fa0;
+  --shadow: 0 2px 12px rgba(0,0,0,0.08);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--text);line-height:1.6;
+  -webkit-tap-highlight-color:transparent;
+}
+.header{
+  background:linear-gradient(135deg,#abcd03,#8a9e00);color:#333;
+  padding:16px 20px;text-align:center;position:sticky;top:0;z-index:100;
+  box-shadow:0 2px 8px rgba(171,205,3,0.35);
+}
+.header h1{font-size:1.3rem;font-weight:700;letter-spacing:1px}
+.header p{font-size:.75rem;opacity:.85;margin-top:2px}
+.template-bar{
+  display:flex;align-items:center;gap:8px;padding:8px 20px;
+  background:#fff;border-bottom:1px solid var(--border);
+  position:sticky;top:70px;z-index:99;max-width:1200px;margin:0 auto;width:100%;
+}
+.tmpl-label{font-size:.8rem;font-weight:600;color:var(--text-light);white-space:nowrap}
+.tmpl-select{
+  flex:1;max-width:220px;padding:7px 10px;border:1.5px solid var(--border);
+  border-radius:8px;font-size:.8rem;outline:none;background:var(--card);
+}
+.tmpl-select:focus{border-color:var(--primary)}
+.tmpl-btn{
+  padding:7px 14px;border-radius:8px;font-size:.75rem;font-weight:600;
+  cursor:pointer;border:1.5px solid var(--border);background:var(--card);
+  color:var(--text);white-space:nowrap;transition:all .15s;
+}
+.tmpl-btn:active{opacity:.7}
+.tmpl-btn-del{color:#e74c3c;border-color:#f5c6cb;background:#fff5f5}
+.main-container{display:flex;min-height:calc(100vh - 155px);max-width:1200px;margin:0 auto}
+.left-panel{flex:1;min-width:0;padding:12px;display:flex;flex-direction:column}
+.tabs{display:flex;gap:6px;margin-bottom:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+.tab{
+  padding:8px 16px;border-radius:20px;font-size:.8rem;font-weight:600;
+  white-space:nowrap;border:1.5px solid var(--border);background:var(--card);
+  color:var(--text-light);cursor:pointer;transition:all .2s;flex-shrink:0;
+}
+.tab.active{background:var(--primary);color:#333;border-color:var(--primary)}
+.sort-btn{
+  padding:7px 12px;border-radius:8px;font-size:.75rem;font-weight:600;
+  white-space:nowrap;border:1.5px solid var(--border);background:var(--card);
+  color:var(--text-light);cursor:pointer;transition:all .2s;flex-shrink:0;
+  margin-left:auto;
+}
+.sort-btn:active{opacity:.7}
+.seq-input{
+  width:54px;padding:3px 4px;border:1.5px solid var(--border);
+  border-radius:6px;font-size:.75rem;text-align:center;outline:none;
+  flex-shrink:0;-moz-appearance:textfield;
+}
+.seq-input::-webkit-inner-spin-button,
+.seq-input::-webkit-outer-spin-button{-webkit-appearance:inner-spin-button;opacity:1}
+.seq-input:focus{border-color:var(--primary)}
+.search-bar{margin-bottom:10px}
+.search-bar input{
+  width:100%;padding:10px 14px;border:1.5px solid var(--border);
+  border-radius:10px;font-size:.85rem;outline:none;transition:border .2s
+}
+.search-bar input:focus{border-color:var(--primary)}
+.dish-list{
+  flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  background:var(--card);border-radius:12px;box-shadow:var(--shadow);
+  padding:4px;max-height:400px;
+}
+.dish-item{
+  display:flex;align-items:center;padding:10px 12px;
+  border-bottom:1px solid #f0f0f0;cursor:pointer;
+  transition:background .15s,border-color .15s,box-shadow .15s;border-radius:8px;gap:10px;
+  user-select:none;-webkit-user-select:none;
+}
+.dish-item:last-child{border-bottom:none}
+.dish-item:active{background:#f9f9f9}
+.dish-item.selected{background:#f6fae8}
+.drag-handle{
+  flex-shrink:0;width:24px;height:32px;display:flex;align-items:center;
+  justify-content:center;cursor:grab;color:#bbb;font-size:1.1rem;
+  border-radius:4px;touch-action:none;
+}
+.drag-handle:active{cursor:grabbing;color:#666}
+.dish-item.dragging{opacity:.4;background:#f0f0f0}
+.dish-item.drag-over{border:2px dashed var(--primary);box-shadow:0 0 8px rgba(171,205,3,.25)}
+.dish-item.drag-over-top{border-top:2px solid var(--primary)}
+.drag-ghost{position:fixed;z-index:10001;pointer-events:none;
+  opacity:.85;box-shadow:0 8px 24px rgba(0,0,0,.15);border-radius:8px;
+  background:var(--card);padding:10px 14px;display:flex;align-items:center;gap:8px;
+  font-size:.85rem;font-weight:600;max-width:280px;white-space:nowrap;overflow:hidden;
+  transform:translate(-50%,-50%);
+}
+.dish-checkbox{
+  width:20px;height:20px;border:2px solid #ccc;border-radius:50%;
+  flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  transition:all .2s;font-size:12px;color:#fff;
+}
+.dish-item.selected .dish-checkbox{background:var(--primary);border-color:var(--primary);color:#333}
+.dish-info{flex:1;min-width:0}
+.dish-name{font-size:.9rem;font-weight:600}
+.dish-price{font-size:.8rem;color:#e74c3c;font-weight:700}
+.dish-actions{display:flex;gap:4px;flex-shrink:0}
+.btn-icon{
+  width:28px;height:28px;border:none;border-radius:6px;cursor:pointer;
+  font-size:.75rem;display:flex;align-items:center;justify-content:center;transition:opacity .2s;
+}
+.btn-icon:active{opacity:.7}
+.btn-edit{background:#f0f0f0;color:#555}
+.btn-del{background:#fdeaea;color:#e74c3c}
+.add-dish{display:flex;gap:8px;margin-top:8px}
+.add-dish input{
+  flex:1;padding:8px 10px;border:1.5px solid var(--border);
+  border-radius:8px;font-size:.8rem;outline:none;
+}
+.add-dish input:focus{border-color:var(--primary)}
+.add-dish .price-input{flex:0 0 80px;text-align:center}
+.btn-add{
+  padding:8px 14px;background:var(--primary);color:#333;
+  border:none;border-radius:8px;font-size:.8rem;font-weight:600;
+  cursor:pointer;white-space:nowrap;
+}
+.btn-add:active{opacity:.8}
+.right-panel{width:360px;flex-shrink:0;padding:12px;display:flex;flex-direction:column;gap:10px}
+.section-card{background:var(--card);border-radius:12px;box-shadow:var(--shadow);padding:14px}
+.section-title{
+  font-size:.9rem;font-weight:700;margin-bottom:10px;padding-bottom:8px;
+  border-bottom:2px solid var(--primary);color:var(--primary);
+}
+.form-row{display:flex;gap:8px;margin-bottom:8px}
+.form-row:last-child{margin-bottom:0}
+.form-group{flex:1}
+.form-group label{display:block;font-size:.7rem;color:var(--text-light);margin-bottom:2px;font-weight:600}
+.form-group label .req{color:#e74c3c;margin-left:2px}
+.form-group input,.form-group textarea{
+  width:100%;padding:8px 10px;border:1.5px solid var(--border);
+  border-radius:8px;font-size:.8rem;outline:none;font-family:inherit;
+}
+.form-group input.missing,.form-group textarea.missing{border-color:#e74c3c;background:#fff5f5}
+.form-group input:focus,.form-group textarea:focus{border-color:var(--primary)}
+.form-group textarea{resize:vertical;min-height:50px}
+.selected-menu{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.selected-item{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:8px 10px;border-bottom:1px solid #f0f0f0;font-size:.8rem;gap:8px;
+}
+.selected-item:last-child{border-bottom:none}
+.item-tag{padding:2px 8px;border-radius:10px;font-size:.65rem;font-weight:600;white-space:nowrap}
+.tag-meal{background:var(--tag-bg-1);color:var(--tag-color-1)}
+.tag-single{background:var(--tag-bg-2);color:var(--tag-color-2)}
+.tag-drink{background:var(--tag-bg-3);color:var(--tag-color-3)}
+.tag-extra{background:var(--tag-bg-4);color:var(--tag-color-4)}
+.remove-btn{
+  width:22px;height:22px;border-radius:50%;background:#fdeaea;
+  color:#e74c3c;border:none;font-size:.7rem;cursor:pointer;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+}
+.total-row{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:12px 0 4px;border-top:2px solid var(--primary);margin-top:8px;font-weight:700
+}
+.total-label{font-size:.9rem}
+.total-price{font-size:1.2rem;color:#e74c3c}
+.btn-row{display:flex;gap:8px}
+.btn{
+  flex:1;padding:10px;border-radius:10px;font-size:.85rem;
+  font-weight:600;cursor:pointer;border:none;transition:all .2s;text-align:center;
+}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--primary);color:#333}
+.btn-outline{background:#fff;color:var(--primary);border:1.5px solid var(--primary)}
+.btn-ghost{background:#f0f0f0;color:#555}
+#exportPreview{
+  position:fixed;top:0;left:0;width:100%;height:100%;
+  z-index:9999;overflow-y:auto;background:#fff;display:none;padding:20px;
+}
+#exportPreview.show{display:block}
+.export-content{
+  max-width:500px;margin:0 auto;background:#fff;
+  padding:24px;box-shadow:0 4px 20px rgba(0,0,0,.1);border-radius:12px;
+}
+.export-header{text-align:center;margin-bottom:20px}
+.export-header h2{font-size:1.3rem;color:var(--primary)}
+.export-time{font-size:.75rem;color:var(--text-light)}
+.export-store{margin-bottom:16px;padding:12px;background:#fafafa;border-radius:8px}
+.export-store h3{font-size:.9rem;margin-bottom:6px}
+.export-store p{font-size:.75rem;color:var(--text-light);line-height:1.6}
+.export-menu h3{font-size:.9rem;margin-bottom:8px}
+.export-menu-item{
+  display:flex;justify-content:space-between;padding:6px 0;
+  border-bottom:1px dotted #eee;font-size:.8rem;
+}
+.export-total{text-align:right;font-weight:700;font-size:1rem;margin-top:12px}
+.export-close-btn{
+  display:block;margin:20px auto 0;padding:10px 30px;
+  background:var(--primary);color:#333;border:none;
+  border-radius:10px;font-size:.9rem;cursor:pointer;
+}
+.empty-state{text-align:center;padding:30px 14px;color:var(--text-light);font-size:.8rem}
+@media(max-width:768px){
+  .main-container{flex-direction:column}
+  .right-panel{width:100%}
+  .left-panel,.right-panel{padding:8px}
+  .dish-list{max-height:300px}
+}
+.toast{
+  position:fixed;top:20px;left:50%;transform:translateX(-50%);
+  background:#333;color:#fff;padding:10px 24px;border-radius:20px;
+  font-size:.8rem;z-index:10000;pointer-events:none;
+  animation:fadeInOut 2s ease;
+}
+@keyframes fadeInOut{
+  0%{opacity:0;transform:translateX(-50%) translateY(-10px)}
+  15%{opacity:1;transform:translateX(-50%) translateY(0)}
+  70%{opacity:1}
+  100%{opacity:0}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>菜单生成器</h1>
+  <p>勾选菜品 · 填写门店 · 一键导出</p>
+</div>
+
+<div class="template-bar" id="templateBar">
+  <span class="tmpl-label">模板：</span>
+  <select class="tmpl-select" id="tmplSelect"></select>
+  <button class="tmpl-btn" id="btnNewTmpl">新增模板</button>
+  <button class="tmpl-btn" id="btnSaveTmpl">保存</button>
+  <button class="tmpl-btn tmpl-btn-del" id="btnDelTmpl">删除模板</button>
+  <button class="tmpl-btn" id="btnImportExcel">导入Excel</button>
+  <button class="tmpl-btn" id="btnDownloadTpl">下载模板</button>
+  <input type="file" id="excelFileInput" accept=".xlsx,.xls" style="display:none">
+</div>
+
+<div class="main-container">
+  <div class="left-panel">
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-cat="meal">套餐库</button>
+      <button class="tab" data-cat="single">单点库</button>
+      <button class="tab" data-cat="drink">饮料库</button>
+      <button class="tab" data-cat="extra">加料库</button>
+      <button class="sort-btn" id="btnSort">排序</button>
+    </div>
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="搜索菜品名称...">
+    </div>
+    <div class="dish-list" id="dishList"></div>
+    <div class="add-dish">
+      <input type="text" id="newDishName" placeholder="菜品名称">
+      <input type="number" id="newDishPrice" class="price-input" placeholder="价格" step="0.01" min="0">
+      <button class="btn-add" id="btnAddDish">添加</button>
+    </div>
+  </div>
+
+  <div class="right-panel">
+    <div class="section-card">
+      <div class="section-title">门店信息</div>
+      <div class="form-group" style="margin-bottom:8px">
+        <label>门店名称<span class="req">*</span></label>
+        <input type="text" id="storeName" placeholder="如：XX路店" required>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>申请时间<span class="req">*</span></label><input type="date" id="storeApplyDate" required></div>
+        <div class="form-group"><label>预计完成时间<span class="req">*</span></label><input type="date" id="storeDueDate" required></div>
+      </div>
+      <div class="form-group" style="margin-bottom:8px">
+        <label>门店地址<span class="req">*</span></label>
+        <input type="text" id="storeAddress" placeholder="详细地址" required>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>联系电话<span class="req">*</span></label><input type="tel" id="storePhone" placeholder="手机/座机" required></div>
+        <div class="form-group"><label>邮箱<span class="req">*</span></label><input type="email" id="storeEmail" placeholder="@example.com" required></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>申请人<span class="req">*</span></label><input type="text" id="storeApplicant" placeholder="申请人姓名" required></div>
+      </div>
+    </div>
+
+    <div class="section-card" style="flex:1;display:flex;flex-direction:column;min-height:200px">
+      <div class="section-title">已选菜单</div>
+      <div class="selected-menu" id="selectedMenu"><div class="empty-state">勾选左侧菜品添加到菜单</div></div>
+      <div class="total-row" id="totalRow" style="display:none">
+        <span class="total-label">合计</span>
+        <span class="total-price" id="totalPrice">¥0.00</span>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="btnExportImg">导出图片</button>
+      <button class="btn btn-outline" id="btnExportWord">导出Word</button>
+      <button class="btn btn-ghost" id="btnExportText">导出文本</button>
+    </div>
+    <button class="btn btn-ghost" id="btnSaveConfig" style="width:100%;margin-top:0">导出数据库</button>
+    <button class="btn btn-ghost" id="btnClearMenu" style="width:100%;margin-top:6px">清空已选</button>
+  </div>
+</div>
+
+<div id="exportPreview">
+  <div class="export-content" id="exportContent">
+    <div class="export-header">
+      <h2 id="exportStoreName">菜单</h2>
+      <p class="export-time" id="exportTime"></p>
+    </div>
+    <div class="export-store" id="exportStoreInfo"></div>
+    <div class="export-menu">
+      <h3>菜品明细</h3>
+      <div id="exportMenuItems"></div>
+    </div>
+    <div class="export-total" id="exportTotal"></div>
+  </div>
+  <button class="export-close-btn" id="btnClosePreview">关闭预览</button>
+</div>
+
+<script>
+(function(){
+var C={
+  meal:{name:'套餐库',tagClass:'tag-meal'},
+  single:{name:'单点库',tagClass:'tag-single'},
+  drink:{name:'饮料库',tagClass:'tag-drink'},
+  extra:{name:'加料库',tagClass:'tag-extra'}
+};
+
+var DEF={"meal":[{"name":"脆皮鸡腿饭","price":29},{"name":"椒麻鸡腿饭","price":29},{"name":"纯肉香肠饭","price":25},{"name":"红烧大排饭","price":26},{"name":"香酥大排饭","price":26},{"name":"奥尔良味腿排饭","price":25},{"name":"东池招牌饭","price":25},{"name":"黑金肉燥饭","price":25},{"name":"台湾卤肉饭","price":26},{"name":"酱烧鸭腿饭","price":29.8},{"name":"酥脆鸡排饭","price":23},{"name":"香酥鸡翅饭","price":23},{"name":"梅菜扣肉饭","price":23},{"name":"香煎鲭鱼饭","price":25},{"name":"小黄鱼饭","price":21},{"name":"鳕鱼鱼排饭","price":23},{"name":"清蒸肉丸饭","price":25},{"name":"红烧牛腩饭","price":32},{"name":"鱼香肉丝饭","price":22},{"name":"糖醋排骨饭","price":29},{"name":"卤肉爱香肠双拼饭","price":28},{"name":"卤肉爱腿排双拼饭","price":28},{"name":"鳕鱼爱香肠双拼饭","price":26.8},{"name":"台式猪脚饭","price":29.8},{"name":"厚切猪排饭","price":29}],"single":[{"name":"加1份米饭","price":3},{"name":"加1份蒸蛋","price":2},{"name":"加1个虎邦辣酱","price":3},{"name":"加1个荷包蛋","price":2},{"name":"加1个卤蛋","price":2},{"name":"加1只脆皮鸡腿","price":16},{"name":"加1只椒麻鸡腿","price":16},{"name":"加2根纯肉香肠","price":12},{"name":"加1份香酥大排","price":13},{"name":"加1份酥脆鸡排","price":10},{"name":"加1份红烧大排","price":13},{"name":"加1份台湾卤肉","price":13},{"name":"加1份招牌肉","price":12},{"name":"加1份梅菜扣肉","price":10},{"name":"加1份红烧牛腩","price":19},{"name":"加1片奥尔良味腿排","price":8},{"name":"加1片香煎鲭鱼","price":6},{"name":"加1个鳕鱼鱼排","price":10},{"name":"加1份黑金肉燥","price":12}],"drink":[{"name":"例汤","price":2},{"name":"金桔柠檬茶","price":2},{"name":"可乐","price":2}],"extra":[{"name":"例汤","price":0},{"name":"金桔柠檬茶","price":1},{"name":"蒸蛋","price":1.5},{"name":"可乐","price":1},{"name":"养乐多","price":2},{"name":"荷包蛋","price":1.5},{"name":"虎邦辣酱","price":3},{"name":"香肠1根","price":6},{"name":"腿排1只","price":6}]};
+
+var dishes={},sel={},store={},cur='meal',eIdx=-1,eCat='',currentTemplate='',sortDir={};
+
+function load(){
+  var tmpls={};
+  try{var t=JSON.parse(localStorage.getItem('mg_tmpls'));tmpls=(t&&Object.keys(t).length)?t:{}}
+  catch(e){tmpls={}}
+  if(!Object.keys(tmpls).length){
+    tmpls['默认模板']={dishes:JSON.parse(JSON.stringify(DEF)),store:{}};
+    localStorage.setItem('mg_tmpls',JSON.stringify(tmpls));
+    localStorage.setItem('mg_tmpl_cur','默认模板');
+  }
+  var tname=localStorage.getItem('mg_tmpl_cur')||'默认模板';
+  if(!tmpls[tname])tname=Object.keys(tmpls)[0];
+  currentTemplate=tname;
+  dishes=JSON.parse(JSON.stringify(tmpls[tname].dishes));
+  store=JSON.parse(JSON.stringify(tmpls[tname].store||{}));
+  try{var s=JSON.parse(localStorage.getItem('mg_s'));sel=s||{}}
+  catch(e){sel={}}
+}
+
+function svDishes(){
+  var tmpls=getTmpls();
+  if(tmpls[currentTemplate]){
+    tmpls[currentTemplate].dishes=JSON.parse(JSON.stringify(dishes));
+    localStorage.setItem('mg_tmpls',JSON.stringify(tmpls));
+  }
+  localStorage.setItem('mg_s',JSON.stringify(sel));
+}
+
+function svStore(){
+  var tmpls=getTmpls();
+  if(tmpls[currentTemplate]){
+    tmpls[currentTemplate].store=JSON.parse(JSON.stringify(store));
+    localStorage.setItem('mg_tmpls',JSON.stringify(tmpls));
+  }
+}
+
+function sv(){svDishes()}
+function svSt(){svStore()}
+
+function getTmpls(){
+  try{var t=JSON.parse(localStorage.getItem('mg_tmpls'));return t||{}}
+  catch(e){return {}}
+}
+
+function rTemplates(){
+  var s=document.getElementById('tmplSelect');
+  var tmpls=getTmpls();
+  s.innerHTML=Object.keys(tmpls).map(function(n){
+    return '<option value="'+esc(n)+'"'+ (n===currentTemplate?' selected':'')+'>'+esc(n)+'</option>';
+  }).join('');
+}
+
+function doNewTmpl(){
+  var name=prompt('请输入新模板名称：');
+  if(!name||!name.trim())return;
+  name=name.trim();
+  var tmpls=getTmpls();
+  if(tmpls[name]){toast('模板名称已存在：'+name);return;}
+  tmpls[name]={dishes:{meal:[],single:[],drink:[],extra:[]},store:{}};
+  localStorage.setItem('mg_tmpls',JSON.stringify(tmpls));
+  localStorage.setItem('mg_tmpl_cur',name);
+  currentTemplate=name;
+  dishes=JSON.parse(JSON.stringify(tmpls[name].dishes));
+  store={};sel={};
+  localStorage.setItem('mg_s','{}');
+  document.getElementById('searchInput').value='';
+  document.getElementById('newDishName').value='';
+  document.getElementById('newDishPrice').value='';
+  document.getElementById('btnAddDish').textContent='添加';
+  eIdx=-1;eCat='';
+  rStore();rAll();rTemplates();
+  toast('已创建空白模板「'+name+'」');
+}
+
+function doSaveTmpl(){
+  if(!currentTemplate){toast('请先选择或新增模板');return;}
+  doSaveCurrent();
+  toast('已保存');
+}
+
+function doSwitching(name){
+  doSaveCurrent();
+  var tmpls=getTmpls();
+  if(!tmpls[name])return;
+  currentTemplate=name;
+  localStorage.setItem('mg_tmpl_cur',name);
+  dishes=JSON.parse(JSON.stringify(tmpls[name].dishes));
+  store=JSON.parse(JSON.stringify(tmpls[name].store||{}));
+  sel={};
+  localStorage.setItem('mg_s','{}');
+  document.getElementById('searchInput').value='';
+  document.getElementById('newDishName').value='';
+  document.getElementById('newDishPrice').value='';
+  document.getElementById('btnAddDish').textContent='添加';
+  eIdx=-1;eCat='';
+  rStore();rAll();rTemplates();
+}
+
+function doSwitchTmpl(name){
+  if(name===currentTemplate)return;
+  if(!confirm('切换模板将替换当前菜品库和门店信息。\n\n是否继续？（当前修改将被保存到原模板）'))return;
+  doSwitching(name);
+  toast('已切换到：'+name);
+}
+
+function doSaveCurrent(){
+  var tmpls=getTmpls();
+  if(tmpls[currentTemplate]){
+    tmpls[currentTemplate].dishes=JSON.parse(JSON.stringify(dishes));
+    tmpls[currentTemplate].store=JSON.parse(JSON.stringify(store));
+    localStorage.setItem('mg_tmpls',JSON.stringify(tmpls));
+  }
+}
+
+function doDelTmpl(){
+  var tmpls=getTmpls();
+  var names=Object.keys(tmpls);
+  if(names.length<=1){toast('至少保留一个模板');return}
+  if(!confirm('确定删除模板「'+currentTemplate+'」？\n\n该操作不可恢复。'))return;
+  delete tmpls[currentTemplate];
+  localStorage.setItem('mg_tmpls',JSON.stringify(tmpls));
+  var newName=Object.keys(tmpls)[0];
+  currentTemplate=newName;
+  localStorage.setItem('mg_tmpl_cur',newName);
+  dishes=JSON.parse(JSON.stringify(tmpls[newName].dishes));
+  store=JSON.parse(JSON.stringify(tmpls[newName].store||{}));
+  sel={};
+  localStorage.setItem('mg_s','{}');
+  document.getElementById('searchInput').value='';
+  document.getElementById('newDishName').value='';
+  document.getElementById('newDishPrice').value='';
+  document.getElementById('btnAddDish').textContent='添加';
+  eIdx=-1;eCat='';
+  rStore();rAll();rTemplates();
+  toast('已删除，当前模板：'+newName);
+}
+
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function toast(m){
+  var t=document.createElement('div');t.className='toast';t.textContent=m;
+  document.body.appendChild(t);setTimeout(function(){t.remove()},2100);
+}
+
+function fDishes(){
+  var kw=document.getElementById('searchInput').value.trim().toLowerCase();
+  var list=dishes[cur]||[];
+  if(!kw)return list;
+  return list.filter(function(d){return d.name.toLowerCase().indexOf(kw)!==-1});
+}
+
+function rTabs(){
+  var tabs=document.getElementById('tabs').querySelectorAll('.tab');
+  tabs.forEach(function(t){t.classList.toggle('active',t.dataset.cat===cur)});
+}
+
+function rList(){
+  var arr=dishes[cur];if(arr)arr.forEach(function(d,i){d.seq=i+1;});
+  var c=document.getElementById('dishList'),list=fDishes();
+  if(!list.length){c.innerHTML='<div class="empty-state">暂无菜品，请在下方添加</div>';return}
+  c.innerHTML=list.map(function(d,i){
+    var k=cur+'|'+i,s=sel[k];
+    return '<div class="dish-item'+(s?' selected':'')+'" draggable="true" data-key="'+k+'" data-cat="'+cur+'" data-idx="'+i+'">'+
+      '<div class="drag-handle" data-act="drag">☰</div>'+
+      '<div class="dish-checkbox">'+(s?'✓':'')+'</div>'+
+      '<input type="number" class="seq-input" value="'+(d.seq||'')+'" data-cat="'+cur+'" data-idx="'+i+'" min="1" step="1" title="序号">'+
+      '<div class="dish-info"><div class="dish-name">'+esc(d.name)+'</div><div class="dish-price">¥'+d.price.toFixed(2)+'</div></div>'+
+      '<div class="dish-actions">'+
+        '<button class="btn-icon btn-edit" data-act="edit" data-cat="'+cur+'" data-idx="'+i+'">✎</button>'+
+        '<button class="btn-icon btn-del" data-act="del" data-cat="'+cur+'" data-idx="'+i+'">✕</button>'+
+      '</div></div>';
+  }).join('');
+  initDrag();
+}
+
+var dragInfo=null;
+
+function initDrag(){
+  var list=document.getElementById('dishList');
+  var items=list.querySelectorAll('.dish-item');
+  var isTouch=('ontouchstart' in window);
+  items.forEach(function(item){
+    item.addEventListener('dragstart',onDragStart);
+    item.addEventListener('dragend',onDragEnd);
+    item.addEventListener('dragover',onDragOver);
+    item.addEventListener('dragenter',onDragEnter);
+    item.addEventListener('dragleave',onDragLeave);
+    item.addEventListener('drop',onDrop);
+    if(isTouch){
+      var handle=item.querySelector('.drag-handle');
+      if(handle){
+        handle.addEventListener('touchstart',onTouchStart,{passive:false});
+        handle.addEventListener('touchmove',onTouchMove,{passive:false});
+        handle.addEventListener('touchend',onTouchEnd);
+      }
+    }
+  });
+}
+
+function onDragStart(e){
+  var item=e.target.closest('.dish-item');if(!item)return;
+  dragInfo={cat:item.dataset.cat,fromIdx:parseInt(item.dataset.idx),el:item};
+  item.classList.add('dragging');
+  e.dataTransfer.effectAllowed='move';
+  e.dataTransfer.setData('text/plain','');
+  setTimeout(function(){item.classList.add('dragging')},0);
+}
+
+function onDragEnd(e){
+  var items=document.getElementById('dishList').querySelectorAll('.dish-item');
+  items.forEach(function(it){it.classList.remove('dragging','drag-over','drag-over-top')});
+  dragInfo=null;
+}
+
+function onDragOver(e){
+  e.preventDefault();e.dataTransfer.dropEffect='move';
+  var item=e.target.closest('.dish-item');
+  if(item&&item!==dragInfo.el){
+    var rect=item.getBoundingClientRect();
+    var mid=rect.top+rect.height/2;
+    item.classList.toggle('drag-over-top',e.clientY<mid);
+    item.classList.toggle('drag-over',e.clientY>=mid);
+  }
+}
+
+function onDragEnter(e){
+  e.preventDefault();
+  var item=e.target.closest('.dish-item');if(!item||item===dragInfo.el)return;
+}
+
+function onDragLeave(e){
+  var item=e.target.closest('.dish-item');if(!item)return;
+  item.classList.remove('drag-over','drag-over-top');
+}
+
+function onDrop(e){
+  e.preventDefault();
+  var item=e.target.closest('.dish-item');if(!item||!dragInfo||item===dragInfo.el)return;
+  var rect=item.getBoundingClientRect();
+  var toIdx=parseInt(item.dataset.idx);
+  if(e.clientY<rect.top+rect.height/2){}
+  else{toIdx++}
+  if(dragInfo.fromIdx<toIdx)toIdx--;
+  if(toIdx===dragInfo.fromIdx)return;
+  reorderDishes(dragInfo.cat,dragInfo.fromIdx,toIdx);
+}
+
+var touchGhost=null,touchItem=null;
+
+function onTouchStart(e){
+  if(e.touches.length!==1)return;
+  var item=e.target.closest('.dish-item');if(!item)return;
+  e.preventDefault();
+  touchItem=item;
+  document.body.style.overflow='hidden';
+  var ghost=document.createElement('div');ghost.className='drag-ghost';
+  ghost.textContent=item.querySelector('.dish-name').textContent;
+  ghost.style.left=e.touches[0].clientX+'px';
+  ghost.style.top=e.touches[0].clientY+'px';
+  document.body.appendChild(ghost);
+  touchGhost=ghost;
+  item.classList.add('dragging');
+}
+
+function onTouchMove(e){
+  if(!touchGhost)return;
+  e.preventDefault();
+  var y=e.touches[0].clientY,x=e.touches[0].clientX;
+  touchGhost.style.left=x+'px';touchGhost.style.top=y+'px';
+  var items=document.getElementById('dishList').querySelectorAll('.dish-item');
+  var target=null;
+  items.forEach(function(it){
+    var r=it.getBoundingClientRect();
+    if(y>=r.top&&y<=r.bottom){target=it}
+    it.classList.remove('drag-over','drag-over-top');
+  });
+  if(target&&target!==touchItem){
+    var r=target.getBoundingClientRect();
+    if(y<r.top+r.height/2)target.classList.add('drag-over-top');
+    else target.classList.add('drag-over');
+  }
+}
+
+function onTouchEnd(e){
+  document.body.style.overflow='';
+  if(touchGhost){touchGhost.remove();touchGhost=null}
+  if(!touchItem)return;
+  touchItem.classList.remove('dragging');
+  var items=document.getElementById('dishList').querySelectorAll('.dish-item');
+  var target=null;var y=0;
+  if(e.changedTouches.length)y=e.changedTouches[0].clientY;
+  items.forEach(function(it){it.classList.remove('drag-over','drag-over-top')});
+  items.forEach(function(it){
+    var r=it.getBoundingClientRect();
+    if(y>=r.top&&y<=r.bottom)target=it;
+  });
+  if(target&&target!==touchItem){
+    var cat=touchItem.dataset.cat;
+    var fromIdx=parseInt(touchItem.dataset.idx);
+    var toIdx=parseInt(target.dataset.idx);
+    var r=target.getBoundingClientRect();
+    if(y<r.top+r.height/2){}
+    else{toIdx++}
+    if(fromIdx<toIdx)toIdx--;
+    if(toIdx!==fromIdx)reorderDishes(cat,fromIdx,toIdx);
+  }
+  touchItem=null;
+}
+
+function reorderDishes(cat,fromIdx,toIdx){
+  var arr=dishes[cat];
+  var item=arr.splice(fromIdx,1)[0];
+  arr.splice(toIdx,0,item);
+  var ns={};
+  for(var k in sel){
+    var p=k.split('|');
+    if(p[0]===cat){
+      var oi=parseInt(p[1]);
+      if(oi===fromIdx)k=cat+'|'+toIdx;
+      else if(fromIdx<toIdx&&oi>fromIdx&&oi<=toIdx)k=cat+'|'+(oi-1);
+      else if(fromIdx>toIdx&&oi>=toIdx&&oi<fromIdx)k=cat+'|'+(oi+1);
+    }
+    ns[k]=true;
+  }
+  sel=ns;sv();rAll();
+}
+
+function rSel(){
+  var c=document.getElementById('selectedMenu'),tr=document.getElementById('totalRow'),te=document.getElementById('totalPrice');
+  var items=[],total=0;
+  ['meal','single','drink','extra'].forEach(function(cat){
+    var arr=dishes[cat]||[];
+    for(var i=0;i<arr.length;i++){
+      var k=cat+'|'+i;
+      if(sel[k]){items.push({cat:cat,name:arr[i].name,price:arr[i].price,key:k});total+=arr[i].price}
+    }
+  });
+  if(!items.length){c.innerHTML='<div class="empty-state">勾选左侧菜品添加到菜单</div>';tr.style.display='none'}
+  else{
+    c.innerHTML=items.map(function(it){
+      return '<div class="selected-item">'+
+        '<span class="item-tag '+C[it.cat].tagClass+'">'+C[it.cat].name+'</span>'+
+        '<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(it.name)+'</span>'+
+        '<span style="font-weight:600;white-space:nowrap">¥'+it.price.toFixed(2)+'</span>'+
+        '<button class="remove-btn" data-key="'+it.key+'">✕</button></div>';
+    }).join('');
+    tr.style.display='flex';te.textContent='¥'+total.toFixed(2);
+  }
+}
+
+function rStore(){
+  document.getElementById('storeName').value=store.name||'';
+  document.getElementById('storeApplyDate').value=store.applyDate||'';
+  document.getElementById('storeDueDate').value=store.dueDate||'';
+  document.getElementById('storeAddress').value=store.address||'';
+  document.getElementById('storePhone').value=store.phone||'';
+  document.getElementById('storeEmail').value=store.email||'';
+  document.getElementById('storeApplicant').value=store.applicant||'';
+}
+
+function collStore(){
+  store.name=document.getElementById('storeName').value.trim();
+  store.applyDate=document.getElementById('storeApplyDate').value;
+  store.dueDate=document.getElementById('storeDueDate').value;
+  store.address=document.getElementById('storeAddress').value.trim();
+  store.phone=document.getElementById('storePhone').value.trim();
+  store.email=document.getElementById('storeEmail').value.trim();
+  store.applicant=document.getElementById('storeApplicant').value.trim();
+  svSt();
+}
+
+function validateStore(){
+  var fields=[{id:'storeName',label:'门店名称'},{id:'storeApplyDate',label:'申请时间'},{id:'storeDueDate',label:'预计完成时间'},{id:'storeAddress',label:'门店地址'},{id:'storePhone',label:'联系电话'},{id:'storeEmail',label:'邮箱'},{id:'storeApplicant',label:'申请人'}];
+  var missing=[];
+  fields.forEach(function(f){
+    var el=document.getElementById(f.id);
+    if(!el.value.trim()){missing.push(f.label);el.classList.add('missing')}
+    else{el.classList.remove('missing')}
+  });
+  if(missing.length){toast('请填写必填字段：'+missing.join('、'));return false}
+  return true;
+}
+
+function rAll(){rTabs();rList();rSel();updateSortBtn()}
+
+function gather(){
+  var items=[],total=0;
+  ['meal','single','drink','extra'].forEach(function(cat){
+    var arr=dishes[cat]||[];
+    for(var i=0;i<arr.length;i++){
+      var k=cat+'|'+i;
+      if(sel[k]){items.push({cat:cat,catName:C[cat].name,name:arr[i].name,price:arr[i].price});total+=arr[i].price}
+    }
+  });
+  return {items:items,total:total};
+}
+
+function showPreview(items,total){
+  var p=document.getElementById('exportPreview');
+  document.getElementById('exportStoreName').textContent=(store.name||'菜单')+' - 菜品清单';
+  document.getElementById('exportTime').textContent='生成时间：'+new Date().toLocaleString('zh-CN');
+  document.getElementById('exportStoreInfo').innerHTML=
+    '<p>申请时间：'+(store.applyDate||'-')+'　　预计完成：'+(store.dueDate||'-')+'</p>'+
+    '<p>地址：'+(store.address||'-')+'</p>'+
+    '<p>电话：'+(store.phone||'-')+'　　邮箱：'+(store.email||'-')+'</p>'+
+    '<p>申请人：'+(store.applicant||'-')+'</p>';
+  document.getElementById('exportMenuItems').innerHTML=items.map(function(it){
+    return '<div class="export-menu-item"><span>['+it.catName+'] '+esc(it.name)+'</span><span>¥'+it.price.toFixed(2)+'</span></div>';
+  }).join('');
+  document.getElementById('exportTotal').textContent='合计：¥'+total.toFixed(2);
+  p.classList.add('show');
+}
+
+// Sort
+function updateSortBtn(){
+  var btn=document.getElementById('btnSort'),d=sortDir[cur];
+  if(d===1)btn.textContent='排序：价格 ↑';
+  else if(d===2)btn.textContent='排序：价格 ↓';
+  else btn.textContent='排序：恢复编号';
+}
+
+function doSort(){
+  var arr=dishes[cur];
+  if(!arr||arr.length<2)return;
+  var curDir=sortDir[cur]||0;
+  var newDir=(curDir+1)%3;
+  sortDir[cur]=newDir;
+  var indexed=arr.map(function(d,i){return {d:d,idx:i};});
+  if(newDir===0){
+    // 恢复编号顺序：按 seq 排序
+    indexed.sort(function(a,b){
+      var sa=(a.d.seq!=null)?a.d.seq:Infinity;
+      var sb=(b.d.seq!=null)?b.d.seq:Infinity;
+      if(sa!==sb)return sa-sb;
+      return a.idx-b.idx;
+    });
+  }else{
+    var dir=newDir===1?1:-1;
+    indexed.sort(function(a,b){
+      var cmp=a.d.price-b.d.price;
+      return dir===1?cmp:-cmp;
+    });
+  }
+  var newArr=[],ns={};
+  indexed.forEach(function(item,newIdx){
+    newArr.push(item.d);
+    var oldKey=cur+'|'+item.idx;
+    var newKey=cur+'|'+newIdx;
+    if(sel[oldKey])ns[newKey]=true;
+  });
+  dishes[cur]=newArr;sel=ns;
+  sv();rAll();updateSortBtn();
+}
+
+// Tabs
+document.getElementById('tabs').addEventListener('click',function(e){
+  var tab=e.target.closest('.tab');if(!tab)return;
+  cur=tab.dataset.cat;eIdx=-1;eCat='';
+  document.getElementById('searchInput').value='';
+  document.getElementById('newDishName').value='';
+  document.getElementById('newDishPrice').value='';
+  document.getElementById('btnAddDish').textContent='添加';
+  rAll();
+});
+
+// Sort button
+document.getElementById('btnSort').addEventListener('click',doSort);
+
+// Search
+document.getElementById('searchInput').addEventListener('input',function(){rList()});
+
+// Dish list: toggle / edit / delete
+document.getElementById('dishList').addEventListener('click',function(e){
+  var eb=e.target.closest('[data-act="edit"]');
+  if(eb){
+    var cat=eb.dataset.cat,idx=parseInt(eb.dataset.idx),d=dishes[cat][idx];
+    document.getElementById('newDishName').value=d.name;
+    document.getElementById('newDishPrice').value=d.price;
+    document.getElementById('btnAddDish').textContent='保存';
+    eIdx=idx;eCat=cat;
+    if(cat!==cur){cur=cat;document.getElementById('searchInput').value='';rAll()}
+    document.getElementById('newDishName').focus();
+    return;
+  }
+  var db=e.target.closest('[data-act="del"]');
+  if(db){
+    var cat=db.dataset.cat,idx=parseInt(db.dataset.idx),key=cat+'|'+idx;
+    dishes[cat].splice(idx,1);delete sel[key];
+    var ns={};
+    for(var k in sel){
+      var p=k.split('|');
+      if(p[0]===cat){
+        var oi=parseInt(p[1]);
+        if(oi>idx)ns[cat+'|'+(oi-1)]=true;
+        else if(oi<idx)ns[k]=true;
+      }else ns[k]=true;
+    }
+    sel=ns;sv();rAll();return;
+  }
+  var di=e.target.closest('.dish-item');
+  if(di&&!e.target.closest('[data-act]')){
+    var key=di.dataset.key;
+    sel[key]?delete sel[key]:sel[key]=true;
+    sv();rList();rSel();
+  }
+});
+
+// Seq input change
+document.getElementById('dishList').addEventListener('change',function(e){
+  var inp=e.target.closest('.seq-input');
+  if(!inp)return;
+  var cat=inp.dataset.cat,idx=parseInt(inp.dataset.idx);
+  var v=parseInt(inp.value);
+  if(isNaN(v)||v<1){inp.value=dishes[cat][idx].seq||'';return;}
+  dishes[cat][idx].seq=v;
+  sv();
+});
+
+// Remove from selected
+document.getElementById('selectedMenu').addEventListener('click',function(e){
+  var b=e.target.closest('.remove-btn');if(!b)return;
+  delete sel[b.dataset.key];sv();rAll();
+});
+
+// Add / Edit
+document.getElementById('btnAddDish').addEventListener('click',function(){
+  var ne=document.getElementById('newDishName'),pe=document.getElementById('newDishPrice');
+  var nm=ne.value.trim(),pr=parseFloat(pe.value);
+  if(!nm){toast('请输入菜品名称');return}
+  if(isNaN(pr)||pr<0){toast('请输入有效价格');return}
+  var dish={name:nm,price:Math.round(pr*100)/100};
+  if(eIdx>=0&&eCat){
+    // editing: check duplicate with other dishes in same category
+    var dupEdit=dishes[eCat].some(function(d,i){return i!==eIdx&&d.name===nm});
+    if(dupEdit){toast('菜品名称已存在');return}
+    dish.seq=dishes[eCat][eIdx].seq;dishes[eCat][eIdx]=dish;eIdx=-1;eCat='';document.getElementById('btnAddDish').textContent='添加'
+  }else{
+    // adding: check duplicate in current category
+    if(!dishes[cur])dishes[cur]=[];
+    var dupAdd=dishes[cur].some(function(d){return d.name===nm});
+    if(dupAdd){toast('菜品名称已存在');return}
+    var maxSeq=0;
+    dishes[cur].forEach(function(d){if(d.seq&&d.seq>maxSeq)maxSeq=d.seq;});
+    dish.seq=maxSeq+1;
+    dishes[cur].push(dish)
+  }
+  ne.value='';pe.value='';sv();rAll();
+});
+
+// Store auto-save
+['storeName','storeApplyDate','storeDueDate','storeAddress','storePhone','storeEmail'].forEach(function(id){
+  document.getElementById(id).addEventListener('change',collStore);
+  document.getElementById(id).addEventListener('blur',collStore);
+});
+
+// Clear
+document.getElementById('btnClearMenu').addEventListener('click',function(){sel={};sv();rAll();toast('已清空已选菜单')});
+
+// Export Text
+document.getElementById('btnExportText').addEventListener('click',function(){
+  collStore();if(!validateStore())return;
+  var g=gather();
+  if(!g.items.length){toast('请先勾选菜品');return}
+  var t='========== 菜单 ==========\n'+
+    '门店名称：'+(store.name||'-')+'\n'+
+    '申请时间：'+(store.applyDate||'-')+'\n'+
+    '预计完成：'+(store.dueDate||'-')+'\n'+
+    '门店地址：'+(store.address||'-')+'\n'+
+    '联系电话：'+(store.phone||'-')+'\n'+
+    '邮箱：'+(store.email||'-')+'\n'+
+    '申请人：'+(store.applicant||'-')+'\n'+
+    '--------------------------\n菜品明细：\n';
+  g.items.forEach(function(it,i){t+=(i+1)+'. ['+it.catName+'] '+it.name+'  ¥'+it.price.toFixed(2)+'\n'});
+  t+='--------------------------\n合计：¥'+g.total.toFixed(2)+'\n==========================\n';
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(function(){toast('已复制到剪贴板')});
+  }else{
+    var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);
+    ta.select();document.execCommand('copy');document.body.removeChild(ta);toast('已复制到剪贴板');
+  }
+});
+
+// Export Word
+document.getElementById('btnExportWord').addEventListener('click',function(){
+  collStore();if(!validateStore())return;
+  var g=gather();
+  if(!g.items.length){toast('请先勾选菜品');return}
+
+  var groups={};
+  ['meal','single','drink','extra'].forEach(function(cat){
+    var catItems=g.items.filter(function(it){return it.cat===cat});
+    if(catItems.length) groups[cat]=catItems;
+  });
+
+  var wordHtml='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">';
+  wordHtml+='<head><meta charset="UTF-8">';
+  wordHtml+='<style>@page{size:A4;margin:2cm}body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;font-size:12pt;color:#333}'+
+    'h1{text-align:center;font-size:18pt;font-weight:bold;margin-bottom:12pt;color:#8a9e00}'+
+    '.info-line{font-size:11pt;margin:4pt 0;line-height:1.8}'+
+    'table{width:100%;border-collapse:collapse;margin:12pt 0}'+
+    'th,td{border:1px solid #333;padding:6pt 8pt;font-size:10.5pt}'+
+    'th{background:#f0f0f0;font-weight:bold}'+
+    '.section-title{font-size:12pt;font-weight:bold;margin:16pt 0 6pt 0;border-bottom:1px solid #999;padding-bottom:4pt}'+
+    '.total-line{text-align:right;font-weight:bold;font-size:12pt;margin-top:8pt}'+
+    '.sign-area{margin-top:30pt;font-size:11pt}'+
+    '.sign-area p{margin:8pt 0}'+
+    '.num-col{width:40pt;text-align:center}'+
+    '.price-col{width:70pt;text-align:right}'+
+    '</style></head><body>';
+
+  wordHtml+='<h1>新店餐品确定清单</h1>';
+
+  wordHtml+='<p class="info-line"><b>门店名称：</b>'+(store.name||'-')+
+    '　<b>申请时间：</b>'+(store.applyDate||'-')+
+    '　<b>完成时间：</b>'+(store.dueDate||'-')+'</p>';
+  wordHtml+='<p class="info-line"><b>门店地址：</b>'+(store.address||'-')+
+    '　<b>电话：</b>'+(store.phone||'-')+
+    '　<b>邮箱：</b>'+(store.email||'-')+
+    '　<b>申请人：</b>'+(store.applicant||'-')+'</p>';
+
+  var catNames={meal:'套餐',single:'单点',drink:'饮料',extra:'加料'};
+  var catOrder=['meal','single','drink','extra'];
+  var seq=0;
+  catOrder.forEach(function(cat){
+    if(!groups[cat])return;
+    wordHtml+='<p class="section-title">'+catNames[cat]+'</p>';
+    wordHtml+='<table><tr><th class="num-col">序号</th><th>餐品名称</th><th class="price-col">价格（元）</th></tr>';
+    groups[cat].forEach(function(it){seq++;wordHtml+='<tr><td class="num-col">'+seq+'</td><td>'+esc(it.name)+'</td><td class="price-col">'+it.price.toFixed(2)+'</td></tr>'});
+    wordHtml+='</table>';
+  });
+
+  wordHtml+='<div class="sign-area">'+
+    '<p>项目经理人：________________　　招商部：________________</p>'+
+    '<p>企划中心：________________</p>'+
+    '</div>';
+
+  wordHtml+='</body></html>';
+
+  var blob=new Blob(['\ufeff'+wordHtml],{type:'application/msword'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');
+  a.href=url;
+  a.download=((store.name||'菜单')+'_菜单_'+new Date().toISOString().slice(0,10))+'.doc';
+  document.body.appendChild(a);a.click();
+  document.body.removeChild(a);URL.revokeObjectURL(url);
+  toast('Word文档已下载');
+});
+
+// Export Image
+document.getElementById('btnExportImg').addEventListener('click',function(){
+  collStore();if(!validateStore())return;
+  var g=gather();
+  if(!g.items.length){toast('请先勾选菜品');return}
+  showPreview(g.items,g.total);
+  setTimeout(function(){
+    if(typeof html2canvas!=='undefined'){
+      html2canvas(document.getElementById('exportContent'),{backgroundColor:'#ffffff',scale:2,useCORS:true}).then(function(canvas){
+        canvas.toBlob(function(blob){
+          var url=URL.createObjectURL(blob),a=document.createElement('a');
+          a.href=url;a.download=((store.name||'菜单')+'_菜单_'+new Date().toISOString().slice(0,10))+'.png';
+          document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+          toast('图片已下载');
+        });
+      }).catch(function(){toast('导出图片失败，请重试')});
+    }else{toast('html2canvas 加载失败，请检查网络后刷新重试')}
+  },300);
+});
+
+// 导出数据库
+document.getElementById('btnSaveConfig').addEventListener('click',function(){
+  collStore();
+  doSaveCurrent();
+  var tmpls=getTmpls();
+  var content='window.__DB__ = '+JSON.stringify({templates:tmpls,currentTemplate:currentTemplate},null,2)+';';
+  var blob=new Blob([content],{type:'application/javascript;charset=utf-8'});
+  var url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='data.js';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  toast('数据库已导出：data.js（请与 HTML 放在同一目录使用）');
+});
+
+// Import Excel
+function doImportExcel(){
+  document.getElementById('excelFileInput').click();
+}
+document.getElementById('excelFileInput').addEventListener('change',function(e){
+  var file=e.target.files[0];
+  if(!file){return}
+  if(typeof XLSX==='undefined'){toast('XLSX库加载失败，请检查网络后刷新重试');return}
+  var reader=new FileReader();
+  reader.onload=function(evt){
+    try{
+      var wb=XLSX.read(evt.target.result,{type:'binary'});
+      var ws=wb.Sheets[wb.SheetNames[0]];
+      var rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+      if(!rows.length){toast('Excel文件为空');return}
+      var catMap={'套餐':'meal','单点':'single','饮料':'drink','加料':'extra','meal':'meal','single':'single','drink':'drink','extra':'extra'};
+      var imported=0,skipped=0,errors=[];
+      for(var i=0;i<rows.length;i++){
+        var r=rows[i];
+        var name=(r[0]||'').toString().trim();
+        if(!name||name==='菜品名称'||name==='名称'||name==='菜品')continue;
+        var price=parseFloat(r[1]);
+        if(isNaN(price)||price<0){errors.push('第'+(i+1)+'行【'+name+'】价格无效，已跳过');continue}
+        var catRaw=(r[2]||'').toString().trim();
+        var cat=catMap[catRaw];
+        if(!cat){errors.push('第'+(i+1)+'行【'+name+'】分类「'+catRaw+'」无法识别，已跳过');continue}
+        if(!dishes[cat]){dishes[cat]=[]}
+        if(dishes[cat].some(function(d){return d.name===name})){
+          skipped++;continue
+        }
+        dishes[cat].push({name:name,price:Math.round(price*100)/100});
+        imported++;
+      }
+      if(errors.length){errors.forEach(function(m){toast(m)})}
+      doSaveCurrent();
+      rAll();rTabs();
+      toast('成功导入 '+imported+' 道菜品，跳过 '+skipped+' 道重复菜品');
+    }catch(ex){
+      toast('Excel解析失败：'+ex.message);
+    }
+  };
+  reader.readAsBinaryString(file);
+  e.target.value='';
+});
+document.getElementById('btnImportExcel').addEventListener('click',doImportExcel);
+
+// Download Template
+document.getElementById('btnDownloadTpl').addEventListener('click',function(){
+  var b64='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';
+  var bin=atob(b64);
+  var bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++){bytes[i]=bin.charCodeAt(i)}
+  var blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');
+  a.href=url;
+  a.download='菜品导入模板.xlsx';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast('模板已下载');
+});
+
+// Template bar events
+document.getElementById('btnNewTmpl').addEventListener('click',doNewTmpl);
+document.getElementById('btnSaveTmpl').addEventListener('click',doSaveTmpl);
+document.getElementById('btnDelTmpl').addEventListener('click',doDelTmpl);
+document.getElementById('tmplSelect').addEventListener('change',function(){
+  doSwitchTmpl(this.value);
+});
+
+// Close preview
+document.getElementById('btnClosePreview').addEventListener('click',function(){
+  document.getElementById('exportPreview').classList.remove('show');
+});
+
+// Init: try loading external data.js, fall back to localStorage
+var __initDone=false;
+function doInit(){
+  if(__initDone)return;__initDone=true;
+  load();rStore();rAll();rTemplates();
+}
+var __dbScript=document.createElement('script');
+__dbScript.src='data.js';
+__dbScript.onload=function(){
+  if(window.__DB__){
+    var existing=localStorage.getItem('mg_tmpls');
+    if(!existing){
+      localStorage.setItem('mg_tmpls',JSON.stringify(window.__DB__.templates||{}));
+      localStorage.setItem('mg_tmpl_cur',window.__DB__.currentTemplate||'默认模板');
+    }
+  }
+  doInit();
+};
+__dbScript.onerror=function(){doInit();};
+document.head.appendChild(__dbScript);
+setTimeout(function(){doInit();},3000);
+})();
+</script>
+</body></html>
